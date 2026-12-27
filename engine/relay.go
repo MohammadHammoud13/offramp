@@ -26,10 +26,11 @@ import (
 )
 
 const (
-	nicID   = 1
-	mtu     = 1420
-	udpIdle = 30 * time.Second
-	tcpIdle = 5 * time.Minute
+	nicID      = 1
+	mtu        = 1420
+	udpIdle    = 30 * time.Second
+	tcpIdle    = 5 * time.Minute
+	appTimeout = 15 * time.Second
 )
 
 var ownSubnet = netip.MustParsePrefix("10.255.77.0/30")
@@ -182,9 +183,11 @@ func (r *relay) tcp(req *tcp.ForwarderRequest) {
 		return
 	}
 	var wq waiter.Queue
+	giveUp := time.AfterFunc(appTimeout, func() { wq.Notify(waiter.WritableEvents) })
 	ep, terr := req.CreateEndpoint(&wq)
+	giveUp.Stop()
 	if terr != nil {
-		r.done(f, start, fmt.Errorf("endpoint: %v", terr))
+		r.done(f, start, fmt.Errorf("app did not answer: %v", terr))
 		req.Complete(true)
 		out.Close()
 		return
