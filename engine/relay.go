@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.zx2c4.com/wireguard/tun"
@@ -35,7 +36,7 @@ const (
 
 var ownSubnet = netip.MustParsePrefix("10.255.77.0/30")
 
-type DecideFunc func(network string, src, dst netip.AddrPort) (app string, route Route, err error)
+type OwnerFunc func(network string, src, dst netip.AddrPort) (app string, err error)
 
 type DialFunc func(ctx context.Context, network string, route Route, dst netip.AddrPort) (net.Conn, error)
 
@@ -47,9 +48,12 @@ type Flow struct {
 	Took         time.Duration
 }
 
+var errChanged = errors.New("closed by a settings change")
+
 type relay struct {
 	ctx    context.Context
-	decide DecideFunc
+	c      *Control
+	owner  OwnerFunc
 	dial   DialFunc
 	report func(Flow)
 
@@ -58,7 +62,7 @@ type relay struct {
 	wg      sync.WaitGroup
 }
 
-func StartRelay(ctx context.Context, dev tun.Device, decide DecideFunc, dial DialFunc, report func(Flow)) (wait func() error, err error) {
+func StartRelay(ctx context.Context, dev tun.Device, c *Control, owner OwnerFunc, dial DialFunc, report func(Flow)) (wait func() error, err error) {
 	s := stack.New(stack.Options{
 		NetworkProtocols:   []stack.NetworkProtocolFactory{ipv4.NewProtocol},
 		TransportProtocols: []stack.TransportProtocolFactory{tcp.NewProtocol, udp.NewProtocol},
@@ -77,7 +81,7 @@ func StartRelay(ctx context.Context, dev tun.Device, decide DecideFunc, dial Dia
 	s.SetRouteTable([]tcpip.Route{{Destination: header.IPv4EmptySubnet, NIC: nicID}})
 
 	ctx, cancel := context.WithCancel(ctx)
-	r := &relay{ctx: ctx, decide: decide, dial: dial, report: report}
+	r := &relay{ctx: ctx, c: c, owner: owner, dial: dial, report: report}
 	s.SetTransportProtocolHandler(tcp.ProtocolNumber, tcp.NewForwarder(s, 0, 512, r.tcp).HandlePacket)
 	s.SetTransportProtocolHandler(udp.ProtocolNumber, udp.NewForwarder(s, r.udp).HandlePacket)
 
@@ -141,18 +145,37 @@ func (r *relay) begin() bool {
 	return true
 }
 
-func (r *relay) classify(network string, id stack.TransportEndpointID) Flow {
+func (r *relay) classify(network string, id stack.TransportEndpointID) (Flow, *record) {
 	src := netip.AddrPortFrom(id.Remote.Addr().Unmap(), id.Remote.Port())
 	dst := netip.AddrPortFrom(id.Local.Addr().Unmap(), id.Local.Port())
-	app, route, err := r.decide(network, src, dst)
-	if route == Drop {
+	app, err := r.owner(network, src, dst)
+	rec, planErr := r.c.open(r.ctx, app, dst)
+	f := Flow{Network: network, App: app, Dst: dst}
+	if rec == nil {
+		if err == nil {
+			err = planErr
+		}
 		if err == nil {
 			err = errors.New("dropped")
 		} else {
 			err = fmt.Errorf("dropped: %w", err)
 		}
+		f.Err = err
+	} else {
+		f.Route = rec.route
 	}
-	return Flow{Network: network, App: app, Dst: dst, Route: route, Err: err}
+	return f, rec
+}
+
+func (r *relay) connect(network string, rec *record) (net.Conn, error) {
+	out, err := r.dial(rec.ctx, network, rec.route, rec.target)
+	if rec.ctx.Err() == nil {
+		return out, err
+	}
+	if err == nil {
+		out.Close()
+	}
+	return nil, errChanged
 }
 
 func (r *relay) done(f Flow, start time.Time, err error) {
@@ -170,13 +193,14 @@ func (r *relay) tcp(req *tcp.ForwarderRequest) {
 	}
 	defer r.wg.Done()
 	start := time.Now()
-	f := r.classify("tcp", req.ID())
-	if f.Route == Drop {
+	f, rec := r.classify("tcp", req.ID())
+	if rec == nil {
 		r.done(f, start, f.Err)
 		req.Complete(false)
 		return
 	}
-	out, err := r.dial(r.ctx, "tcp", f.Route, f.Dst)
+	defer r.c.close(rec)
+	out, err := r.connect("tcp", rec)
 	if err != nil {
 		r.done(f, start, err)
 		req.Complete(true)
@@ -194,56 +218,65 @@ func (r *relay) tcp(req *tcp.ForwarderRequest) {
 	}
 	req.Complete(false)
 	r.done(f, start, nil)
-	r.pipe(gonet.NewTCPConn(&wq, ep), out, tcpIdle)
+	r.pipe(rec, gonet.NewTCPConn(&wq, ep), out, tcpIdle)
 }
 
 func (r *relay) udp(req *udp.ForwarderRequest) bool {
 	start := time.Now()
-	f := r.classify("udp", req.ID())
-	if f.Route == Drop {
+	f, rec := r.classify("udp", req.ID())
+	if rec == nil {
 		r.done(f, start, f.Err)
 		return false
 	}
 	var wq waiter.Queue
 	ep, terr := req.CreateEndpoint(&wq)
 	if terr != nil {
+		r.c.close(rec)
 		r.done(f, start, fmt.Errorf("endpoint: %v", terr))
 		return true
 	}
 	in := gonet.NewUDPConn(&wq, ep)
 	if !r.begin() {
+		r.c.close(rec)
 		in.Close()
 		return true
 	}
 	go func() {
 		defer r.wg.Done()
-		out, err := r.dial(r.ctx, "udp", f.Route, f.Dst)
+		defer r.c.close(rec)
+		out, err := r.connect("udp", rec)
 		r.done(f, start, err)
 		if err != nil {
 			in.Close()
 			return
 		}
-		r.pipe(in, out, udpIdle)
+		r.pipe(rec, in, out, udpIdle)
 	}()
 	return true
 }
 
-func (r *relay) pipe(a, b net.Conn, idle time.Duration) {
+func (r *relay) pipe(rec *record, a, b net.Conn, idle time.Duration) {
 	closeBoth := func() {
 		a.Close()
 		b.Close()
 	}
 	defer closeBoth()
-	defer context.AfterFunc(r.ctx, closeBoth)()
+	defer context.AfterFunc(rec.ctx, closeBoth)()
 	timer := time.AfterFunc(idle, closeBoth)
 	defer timer.Stop()
-	copyTo := func(dst, src net.Conn) {
+	copyTo := func(dst, src net.Conn, count *atomic.Uint64) {
 		buf := make([]byte, 65535)
 		for {
 			n, err := src.Read(buf)
 			if n > 0 {
+				if rec.ctx.Err() != nil {
+					closeBoth()
+					return
+				}
 				timer.Reset(idle)
-				if _, werr := dst.Write(buf[:n]); werr != nil {
+				written, werr := dst.Write(buf[:n])
+				count.Add(uint64(written))
+				if werr != nil {
 					closeBoth()
 					return
 				}
@@ -259,8 +292,8 @@ func (r *relay) pipe(a, b net.Conn, idle time.Duration) {
 		}
 	}
 	var wg sync.WaitGroup
-	wg.Go(func() { copyTo(a, b) })
-	copyTo(b, a)
+	wg.Go(func() { copyTo(a, b, rec.down) })
+	copyTo(b, a, rec.up)
 	wg.Wait()
 }
 

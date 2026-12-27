@@ -27,6 +27,7 @@ type Adapter struct {
 	Up       bool
 	Hardware bool
 	Metric   uint32
+	DNS      []netip.Addr
 }
 
 type Entry struct {
@@ -38,6 +39,7 @@ type Entry struct {
 type Pair struct {
 	Normal, VPN uint32
 	VPNName     string
+	DNS         netip.Addr
 }
 
 func Choose(adapters []Adapter, routes []Entry, own uint64) Pair {
@@ -71,6 +73,7 @@ func Choose(adapters []Adapter, routes []Entry, own uint64) Pair {
 		if a.Hardware {
 			if full != 0 && (bestNormal == 0 || full < bestNormal) {
 				p.Normal, bestNormal = a.Index, full
+				p.DNS = nameServer(a.DNS)
 			}
 			continue
 		}
@@ -85,6 +88,15 @@ func Choose(adapters []Adapter, routes []Entry, own uint64) Pair {
 	return p
 }
 
+func nameServer(servers []netip.Addr) netip.Addr {
+	for _, s := range servers {
+		if s.Is4() && !s.IsLoopback() && !s.IsUnspecified() {
+			return s
+		}
+	}
+	return netip.Addr{}
+}
+
 func readAdapters() ([]Adapter, []Entry, error) {
 	ifs, err := winipcfg.GetIfTable2Ex(winipcfg.MibIfEntryNormal)
 	if err != nil {
@@ -97,6 +109,18 @@ func readAdapters() ([]Adapter, []Entry, error) {
 	forward, err := winipcfg.GetIPForwardTable2(windows.AF_INET)
 	if err != nil {
 		return nil, nil, fmt.Errorf("routes: %w", err)
+	}
+	addresses, err := winipcfg.GetAdaptersAddresses(windows.AF_INET, winipcfg.GAAFlagSkipUnicast|winipcfg.GAAFlagSkipAnycast|winipcfg.GAAFlagSkipMulticast|winipcfg.GAAFlagSkipFriendlyName)
+	if err != nil {
+		addresses = nil
+	}
+	servers := map[winipcfg.LUID][]netip.Addr{}
+	for _, a := range addresses {
+		for s := a.FirstDNSServerAddress; s != nil; s = s.Next {
+			if ip, ok := netip.AddrFromSlice(s.Address.IP()); ok {
+				servers[a.LUID] = append(servers[a.LUID], ip.Unmap())
+			}
+		}
 	}
 	metrics := map[winipcfg.LUID]uint32{}
 	for _, r := range rows {
@@ -116,6 +140,7 @@ func readAdapters() ([]Adapter, []Entry, error) {
 			Up:       row.OperStatus == winipcfg.IfOperStatusUp,
 			Hardware: row.InterfaceAndOperStatusFlags&winipcfg.IAOSFHardwareInterface != 0,
 			Metric:   metric,
+			DNS:      servers[row.InterfaceLUID],
 		})
 	}
 	routes := make([]Entry, len(forward))
@@ -130,6 +155,7 @@ type Watcher struct {
 	own     uint64
 	printf  func(string, ...any)
 	pair    atomic.Pointer[Pair]
+	notify  func(Pair)
 	started bool
 }
 
@@ -151,6 +177,9 @@ func (w *Watcher) Refresh() {
 	}
 	old := w.Pair()
 	w.pair.Store(&p)
+	if w.notify != nil {
+		w.notify(p)
+	}
 	switch {
 	case p.VPN == old.VPN && p.VPNName == old.VPNName:
 		if !w.started && p.VPN == 0 && err == nil {

@@ -11,32 +11,75 @@ import (
 	"path/filepath"
 )
 
-func LoadDirect(path string) ([]string, error) {
+type Config struct {
+	Direct    []string `json:"direct"`
+	HideMeter bool     `json:"hideMeter,omitempty"`
+}
+
+func (c Config) check(path string) error {
+	for _, p := range c.Direct {
+		if !filepath.IsAbs(p) {
+			return fmt.Errorf("%s: %q is not an absolute path", path, p)
+		}
+	}
+	return nil
+}
+
+func LoadConfig(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return Config{}, nil
 	}
 	if err != nil {
-		return nil, err
+		return Config{}, err
 	}
 	dec := json.NewDecoder(bytes.NewReader(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))))
 	dec.DisallowUnknownFields()
-	var c *struct {
-		Direct []string `json:"direct"`
-	}
+	var c *Config
 	if err := dec.Decode(&c); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
 	if c == nil {
-		return nil, fmt.Errorf("%s: expected an object", path)
+		return Config{}, fmt.Errorf("%s: expected an object", path)
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		return nil, fmt.Errorf("%s: unexpected data after the object", path)
+		return Config{}, fmt.Errorf("%s: unexpected data after the object", path)
 	}
-	for _, p := range c.Direct {
-		if !filepath.IsAbs(p) {
-			return nil, fmt.Errorf("%s: %q is not an absolute path", path, p)
+	if err := c.check(path); err != nil {
+		return Config{}, err
+	}
+	return *c, nil
+}
+
+func SaveConfig(path string, c Config) (err error) {
+	if err := c.check(path); err != nil {
+		return err
+	}
+	if c.Direct == nil {
+		c.Direct = []string{}
+	}
+	data, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), "config-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			f.Close()
+			os.Remove(f.Name())
 		}
+	}()
+	if _, err := f.Write(append(data, '\n')); err != nil {
+		return err
 	}
-	return c.Direct, nil
+	if err := f.Sync(); err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }

@@ -36,7 +36,8 @@ func LockInstance() (func() error, error) {
 	return func() error { return windows.CloseHandle(h) }, nil
 }
 
-func Run(ctx context.Context, direct []string, out io.Writer, verbose bool) (err error) {
+func Run(ctx context.Context, c *Control, out io.Writer, verbose bool) (err error) {
+	c.SetBypass(false)
 	if !windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("run needs administrator rights")
 	}
@@ -97,6 +98,8 @@ func Run(ctx context.Context, direct []string, out io.Writer, verbose bool) (err
 	}
 	defer undo(onRoute.Unregister)
 	watcher := NewWatcher(readAdapters, uint64(luid), log.Printf)
+	watcher.notify = c.SetPair
+	defer c.SetPair(Pair{})
 	watcher.Refresh()
 
 	ctx, cancel := context.WithCancel(ctx)
@@ -113,10 +116,8 @@ func Run(ctx context.Context, direct []string, out io.Writer, verbose bool) (err
 
 	relayCtx, stopRelay := context.WithCancel(context.Background())
 	defer stopRelay()
-	wait, err := StartRelay(relayCtx, dev, func(network string, src, dst netip.AddrPort) (string, Route, error) {
-		app, err := OwnerPath(network, src, dst)
-		return app, Decide(app, self, direct, dst.Addr()), err
-	}, Dialer(watcher.Pair), log.Report)
+	c.setRunning(self, false)
+	wait, err := StartRelay(relayCtx, dev, c, OwnerPath, Dialer(watcher.Pair), log.Report)
 	if err != nil {
 		return err
 	}
@@ -142,7 +143,19 @@ func Run(ctx context.Context, direct []string, out io.Writer, verbose bool) (err
 			}
 		}()
 	}
+	c.setRunning(self, true)
+	defer c.setRunning(self, false)
 	log.Printf("running, press Ctrl+C to stop")
+	healthCtx, stopHealth := context.WithCancel(ctx)
+	healthDone := make(chan struct{})
+	go func() {
+		defer close(healthDone)
+		watchHealth(healthCtx, c, c.vpnDown, Dialer(watcher.Pair), log.Printf)
+	}()
+	defer func() {
+		stopHealth()
+		<-healthDone
+	}()
 
 	ticker := time.NewTicker(flushEvery)
 	defer ticker.Stop()

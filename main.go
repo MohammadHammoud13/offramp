@@ -26,16 +26,16 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	direct, err := engine.LoadDirect(filepath.Join(filepath.Dir(exe), "config.json"))
+	config, err := engine.LoadConfig(filepath.Join(filepath.Dir(exe), "config.json"))
 	if err != nil {
 		return err
 	}
 	if command == "run" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		return engine.Run(ctx, direct, os.Stdout, verbose)
+		return engine.Run(ctx, engine.NewControl(config.Direct), os.Stdout, verbose)
 	}
-	apps, err := engine.Apps(direct)
+	apps, err := engine.Apps(config.Direct)
 	if err != nil {
 		return err
 	}
