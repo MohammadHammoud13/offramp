@@ -20,6 +20,7 @@ var notices = map[string]struct{ title, body string }{
 type Notifier struct {
 	seen, told, toldBack bool
 	down, quiet, back    time.Time
+	good                 time.Time
 }
 
 func held(since *time.Time, holds bool, now time.Time) bool {
@@ -44,7 +45,10 @@ func (n *Notifier) Read(s engine.Snapshot, now time.Time) string {
 		n.toldBack = false
 	}
 	if ok {
-		n.seen, n.told = true, false
+		n.seen = true
+	}
+	if held(&n.good, ok, now) {
+		n.told = false
 	}
 	if bad && s.Bypass {
 		n.told = true

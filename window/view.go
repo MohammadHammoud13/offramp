@@ -297,7 +297,6 @@ func (m *Memory) Popup(in Input) Popup {
 		}
 		p.Rows = append(p.Rows, r)
 	}
-	slices.SortFunc(p.Rows, order(in.Sort))
 	if len(p.Rows) == 0 {
 		p.Note = "Every online app is using the VPN."
 	}

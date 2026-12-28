@@ -150,6 +150,12 @@ func (s *Shell) track(w *application.WebviewWindow, name string) {
 	w.OnWindowEvent(events.Common.WindowHide, func(*application.WindowEvent) { s.log.Print(name + " hidden") })
 }
 
+func openLog(dir string) (*os.File, error) {
+	path := filepath.Join(dir, "offramp.log")
+	_ = os.Rename(path, filepath.Join(dir, "offramp.old.log"))
+	return os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+}
+
 func run() error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -186,7 +192,7 @@ func run() error {
 		},
 	})
 
-	file, err = os.OpenFile(filepath.Join(filepath.Dir(exe), "offramp.log"), os.O_CREATE|os.O_TRUNC|os.O_APPEND|os.O_WRONLY, 0o644)
+	file, err = openLog(filepath.Dir(exe))
 	if err != nil {
 		return fmt.Errorf("create log: %w", err)
 	}
