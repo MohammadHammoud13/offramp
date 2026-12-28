@@ -1,66 +1,105 @@
-# Split Tunnel
+# Offramp
 
-Choose which Windows apps skip your VPN. Listed apps use your normal internet, and everything else stays on the VPN.
+Choose which Windows apps skip your VPN. A checked app is **direct**: it uses your normal internet, outside the VPN. Every other app stays on the VPN. Nothing is checked at first.
 
-It is a command-line program for now. A window with a checklist comes next.
+Offramp is a window with a checklist. The same engine also runs as a command line program, `splittunnel`. Both need administrator rights.
+
+**Status:** tested on one Windows 11 PC with Proton VPN only, with its kill switch off.
 
 ## What you need
 
 - Windows 10 or 11, 64-bit
-- Go 1.27.5 or newer
-- `wintun.dll` (amd64) from [wintun.net](https://www.wintun.net), placed next to `splittunnel.exe`
-- A running VPN. Only Proton VPN, with its kill switch off, has been tested
+- A running VPN
+- The Microsoft Edge WebView2 runtime for the window (Windows 11 has it)
 
-## Build
+## Use
+
+Download from the Releases page of this repository (builds will be published there). Keep `wintun.dll` in the same folder as `offramp.exe`. Connect the VPN, start `offramp.exe` and accept the administrator prompt.
+
+- Check an app to connect it directly. Its open connections are closed, so it reconnects the new way.
+- The list shows online apps and checked apps. **Add app** picks an `.exe` that is not listed.
+- **Sort by** orders the list by **Name** or **Data used**.
+- The window shows speed and data used for **VPN** and **Direct**. Data used starts at zero with each start.
+- Closing the window keeps Offramp running in the tray. Click the tray icon for the pop-up, then **Open Offramp** or **Quit**. **Quit** stops the engine.
+- **Show speed on the taskbar** adds a small meter. It hides while an app is full screen.
+
+### If the VPN is lost or stuck
+
+Offramp sends a Windows notification and, if your normal internet works, shows the switch **Let VPN apps connect directly**.
+
+> **Warning:** with this switch on, your VPN apps use your normal internet. Sites can see your real address, and your normal name server sees the names your apps look up.
+
+The switch is off at every start. It stays on when the VPN comes back, until you turn it off.
+
+## Command line
+
+```powershell
+.\splittunnel.exe run
+.\splittunnel.exe run --verbose
+.\splittunnel.exe apps
+```
+
+`run` starts the engine (as administrator). Press Ctrl+C to stop. `--verbose` also logs the addresses visited. `apps` lists online apps and which way each one goes, without administrator rights.
+
+The command line has no VPN switch. Only one engine can run at a time, window or command line.
+
+## config.json
+
+It sits next to the program. The window writes it for you. To edit it by hand, quit Offramp first, or your edit can be lost.
+
+```json
+{
+  "direct": ["C:\\Program Files\\Mozilla Firefox\\firefox.exe"],
+  "hideMeter": false
+}
+```
+
+`direct` holds full paths of the apps that skip the VPN. `hideMeter` turns the taskbar meter off. Other keys are rejected. The command line reads the file only when it starts.
+
+## Build from source
+
+You need Go 1.27.5 or newer and `wintun.dll` (amd64) from [wintun.net](https://www.wintun.net), placed next to the program you build.
+
+Command line, in the repository root:
 
 ```powershell
 go build -o splittunnel.exe .
 ```
 
-## Choose the apps
-
-Create `config.json` next to `splittunnel.exe`. List the full path of each app that should skip the VPN:
-
-```json
-{"direct": ["C:\\Program Files\\Mozilla Firefox\\firefox.exe"]}
-```
-
-Without this file, every app uses the VPN. Restart the engine after a change.
-
-## Run
-
-Connect the VPN, then open a terminal as administrator:
+Window:
 
 ```powershell
-.\splittunnel.exe run
-```
-
-Press Ctrl+C to stop. The adapter, routes and firewall rules are temporary and go away with the program.
-
-To log every connection, including the addresses visited:
-
-```powershell
-.\splittunnel.exe run --verbose
-```
-
-To see which apps are online and which way each one goes (no administrator needed):
-
-```powershell
-.\splittunnel.exe apps
+cd window
+go build -tags production -trimpath -ldflags "-w -s -H windowsgui"
 ```
 
 ## How it works
 
-1. A virtual network adapter (Wintun) takes all IPv4 internet traffic.
+1. A virtual network adapter (Wintun) takes IPv4 internet traffic.
 2. For each connection, the engine asks Windows which app owns it.
 3. It opens a new connection on the VPN adapter or the normal one, then copies data both ways.
-4. A temporary firewall rule lets the engine out when the VPN blocks traffic outside its tunnel.
+4. Temporary firewall rules let the engine out and block IPv6.
 
-If the VPN drops, VPN apps lose their connection. They are never moved to the normal internet.
+The adapter, routes and firewall rules go away when the program stops.
+
+If the VPN drops, VPN apps lose their connection. They move to the normal internet only if you turn the switch on.
+
+While the VPN is quiet, the engine checks it by opening a connection to `1.1.1.1:443` and `8.8.8.8:443`. While the VPN is lost or stuck, it checks your normal internet the same way.
+
+## Name lookups
+
+| Situation | What happens |
+|---|---|
+| VPN working, switch off | Lookups go through the VPN as usual, also for checked apps that use the Windows DNS service |
+| VPN lost or stuck, switch off | Offramp does not move lookups. They may fail, so even checked apps may fail to open new sites. Windows may still reach another adapter's name server by itself |
+| Switch on | Lookups go to your normal adapter's name server, including those meant for the VPN's name server |
 
 ## Limits
 
-- Name lookups (DNS) use the VPN for every app. While the VPN is down, apps outside it cannot look up new names.
 - IPv6 internet traffic is blocked while the engine runs.
-- Proton VPN's own programs always skip the VPN so that it can reconnect.
+- Proton VPN's own programs connect to internet addresses directly, so that it can reconnect.
+- Changing a checkbox breaks that app's running downloads and calls.
 - If an update moves an app to a new path, the app goes back to the VPN.
+- With the switch on, a checked app that reaches the VPN's name server on a port other than 53 will fail.
+- Keep the program in a folder that other programs cannot write to without administrator rights. It runs as administrator and loads `wintun.dll` from there.
+- `offramp.log` is written next to `offramp.exe`. The log of the previous run is kept as `offramp.old.log`. They hold app file names, which way each connection went, errors and the VPN adapter's name. They do not hold the addresses visited. Check them before you share them.
