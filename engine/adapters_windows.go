@@ -7,6 +7,7 @@ import (
 	"math/bits"
 	"net"
 	"net/netip"
+	"slices"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -88,13 +89,44 @@ func Choose(adapters []Adapter, routes []Entry, own uint64) Pair {
 	return p
 }
 
+func usable(servers []netip.Addr) []netip.Addr {
+	return slices.DeleteFunc(slices.Clone(servers), func(s netip.Addr) bool {
+		return !s.Is4() || s.IsLoopback() || s.IsUnspecified()
+	})
+}
+
 func nameServer(servers []netip.Addr) netip.Addr {
-	for _, s := range servers {
-		if s.Is4() && !s.IsLoopback() && !s.IsUnspecified() {
-			return s
-		}
+	if s := usable(servers); len(s) > 0 {
+		return s[0]
 	}
 	return netip.Addr{}
+}
+
+func nameServers() map[winipcfg.LUID][]netip.Addr {
+	addresses, err := winipcfg.GetAdaptersAddresses(windows.AF_INET, winipcfg.GAAFlagSkipUnicast|winipcfg.GAAFlagSkipAnycast|winipcfg.GAAFlagSkipMulticast|winipcfg.GAAFlagSkipFriendlyName)
+	if err != nil {
+		return nil
+	}
+	servers := map[winipcfg.LUID][]netip.Addr{}
+	for _, a := range addresses {
+		for s := a.FirstDNSServerAddress; s != nil; s = s.Next {
+			if ip, ok := netip.AddrFromSlice(s.Address.IP()); ok {
+				servers[a.LUID] = append(servers[a.LUID], ip.Unmap())
+			}
+		}
+	}
+	return servers
+}
+
+func vpnNameServers(index uint32) []netip.Addr {
+	if index == 0 {
+		return nil
+	}
+	luid, err := winipcfg.LUIDFromIndex(index)
+	if err != nil {
+		return nil
+	}
+	return usable(nameServers()[luid])
 }
 
 func readAdapters() ([]Adapter, []Entry, error) {
@@ -110,18 +142,7 @@ func readAdapters() ([]Adapter, []Entry, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("routes: %w", err)
 	}
-	addresses, err := winipcfg.GetAdaptersAddresses(windows.AF_INET, winipcfg.GAAFlagSkipUnicast|winipcfg.GAAFlagSkipAnycast|winipcfg.GAAFlagSkipMulticast|winipcfg.GAAFlagSkipFriendlyName)
-	if err != nil {
-		addresses = nil
-	}
-	servers := map[winipcfg.LUID][]netip.Addr{}
-	for _, a := range addresses {
-		for s := a.FirstDNSServerAddress; s != nil; s = s.Next {
-			if ip, ok := netip.AddrFromSlice(s.Address.IP()); ok {
-				servers[a.LUID] = append(servers[a.LUID], ip.Unmap())
-			}
-		}
-	}
+	servers := nameServers()
 	metrics := map[winipcfg.LUID]uint32{}
 	for _, r := range rows {
 		metrics[r.InterfaceLUID] = r.Metric

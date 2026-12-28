@@ -59,6 +59,7 @@ type Control struct {
 	running bool
 	pair    Pair
 	changed chan struct{}
+	reroute chan struct{}
 	health  Health
 	offline bool
 	records map[*record]struct{}
@@ -68,7 +69,7 @@ type Control struct {
 var errNoNameServer = errors.New("no name server on the normal adapter")
 
 func NewControl(direct []string) *Control {
-	return &Control{direct: slices.Clone(direct), changed: make(chan struct{}, 1), records: map[*record]struct{}{}, apps: map[string]*counters{}}
+	return &Control{direct: slices.Clone(direct), changed: make(chan struct{}, 1), reroute: make(chan struct{}, 1), records: map[*record]struct{}{}, apps: map[string]*counters{}}
 }
 
 func (c *Control) SetDirect(direct []string) {
@@ -83,16 +84,31 @@ func (c *Control) SetBypass(on bool) {
 	defer c.mu.Unlock()
 	c.bypass = on
 	c.cancelChanged()
+	signal(c.reroute)
 }
 
 func (c *Control) SetPair(p Pair) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.pair = p
+	signal(c.changed)
+	signal(c.reroute)
+}
+
+func signal(ch chan struct{}) {
 	select {
-	case c.changed <- struct{}{}:
+	case ch <- struct{}{}:
 	default:
 	}
+}
+
+func (c *Control) takenFrom() uint32 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.bypass {
+		return 0
+	}
+	return c.pair.VPN
 }
 
 func (c *Control) adapters() Pair {
@@ -142,15 +158,18 @@ func (c *Control) Snapshot() Snapshot {
 func (c *Control) plan(app string, dst netip.AddrPort) (Route, netip.AddrPort, error) {
 	addr := dst.Addr().Unmap()
 	route := Decide(app, c.self, c.direct, addr)
+	lookup := addr.IsPrivate() && dst.Port() == 53
 	switch {
-	case route != VPN || !c.bypass || IsVPNProgram(app):
+	case !c.bypass || IsVPNProgram(app) || route == Drop || route == Direct && !lookup:
 		return route, dst, nil
 	case !addr.IsPrivate():
 		return Direct, dst, nil
-	case dst.Port() != 53:
+	case !lookup:
 		return VPN, dst, nil
-	case !c.pair.DNS.IsValid():
+	case !c.pair.DNS.IsValid() && route == VPN:
 		return Drop, dst, errNoNameServer
+	case !c.pair.DNS.IsValid():
+		return route, dst, nil
 	}
 	return Direct, netip.AddrPortFrom(c.pair.DNS, 53), nil
 }

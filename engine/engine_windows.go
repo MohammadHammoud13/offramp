@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -132,30 +133,30 @@ func Run(ctx context.Context, c *Control, out io.Writer, verbose bool) (err erro
 		log.Flush()
 	}()
 
+	add := func(p netip.Prefix) error { return luid.AddRoute(p, netip.IPv4Unspecified(), 0) }
+	remove := func(p netip.Prefix) error { return luid.DeleteRoute(p, netip.IPv4Unspecified()) }
 	for _, p := range []string{"0.0.0.0/2", "64.0.0.0/2", "128.0.0.0/2", "192.0.0.0/2"} {
 		prefix := netip.MustParsePrefix(p)
-		if err := luid.AddRoute(prefix, netip.IPv4Unspecified(), 0); err != nil {
+		if err := add(prefix); err != nil {
 			return fmt.Errorf("route %s: %w", p, err)
 		}
 		defer func() {
 			if !stopped {
-				undo(func() error { return luid.DeleteRoute(prefix, netip.IPv4Unspecified()) })
+				undo(func() error { return remove(prefix) })
 			}
 		}()
 	}
 	c.setRunning(self, true)
 	defer c.setRunning(self, false)
 	log.Printf("running, press Ctrl+C to stop")
-	healthCtx, stopHealth := context.WithCancel(ctx)
-	healthDone := make(chan struct{})
-	go func() {
-		defer close(healthDone)
-		watchHealth(healthCtx, c, c.vpnDown, Dialer(watcher.Pair), log.Printf)
-	}()
+	workCtx, stopWork := context.WithCancel(ctx)
+	var work sync.WaitGroup
 	defer func() {
-		stopHealth()
-		<-healthDone
+		stopWork()
+		work.Wait()
 	}()
+	work.Go(func() { watchHealth(workCtx, c, c.vpnDown, Dialer(watcher.Pair), log.Printf) })
+	work.Go(func() { holdNameServerRoutes(workCtx, c, vpnNameServers, add, remove, log.Printf) })
 
 	ticker := time.NewTicker(flushEvery)
 	defer ticker.Stop()
