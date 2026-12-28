@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offramp pop-up</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="popup">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="down" viewBox="0 0 10 10"><path d="M5 1V9M1.5 5.5L5 9L8.5 5.5"/></symbol>
+</svg>
+<header>
+<img src="logo.svg" alt="" width="28" height="28">
+<div><div aria-live="polite"><h1>Connecting directly now</h1><small id="state"></small></div><small title="Since Offramp started"><i class="lane"></i>VPN <span class="num" id="usedVpn"></span><i class="lane red"></i>Direct <span class="num" id="usedDirect"></span><span class="sr">, since Offramp started</span></small></div>
+</header>
+<div class="area">
+<div class="warn" id="warn" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5L18.5 17H1.5ZM10 8V12M10 14V15"/></svg><span id="warnText" role="status"></span></div>
+<ul id="list" aria-label="Apps connecting directly" tabindex="0" hidden></ul>
+<p id="note" hidden></p>
+</div>
+<footer><button type="button" id="open">Open Offramp</button><button type="button" id="quit">Quit</button></footer>
+<script type="module" src="popup.js"></script>
+</body>
+</html>
