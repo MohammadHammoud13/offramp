@@ -14,7 +14,7 @@ Offramp is a window with a checklist. The same engine also runs as a command lin
 
 ## Use
 
-Download from the Releases page of this repository (builds will be published there). Keep `wintun.dll` in the same folder as `offramp.exe`. Connect the VPN, start `offramp.exe` and accept the administrator prompt.
+Download the zip from the [Releases page](https://github.com/MohammadHammoud13/offramp/releases) and unpack it. Keep `wintun.dll` in the same folder as `offramp.exe`. Connect the VPN, start `offramp.exe` and accept the administrator prompt.
 
 - Check an app to connect it directly. Its open connections are closed, so it reconnects the new way.
 - The list shows online apps and checked apps. **Add app** picks an `.exe` that is not listed.
