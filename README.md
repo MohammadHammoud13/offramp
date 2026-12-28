@@ -20,7 +20,7 @@ Download from the Releases page of this repository (builds will be published the
 - The list shows online apps and checked apps. **Add app** picks an `.exe` that is not listed.
 - **Sort by** orders the list by **Name** or **Data used**.
 - The window shows speed and data used for **VPN** and **Direct**. Data used starts at zero with each start.
-- Closing the window keeps Offramp running in the tray. Click the tray icon for the pop-up, then **Open Offramp** or **Quit**. **Quit** stops the engine.
+- Closing the window keeps Offramp running in the tray. Click the tray icon to open the pop-up, then **Open Offramp** or **Quit**. If the window is already open, the click brings it to the front. **Quit** stops the engine.
 - **Show speed on the taskbar** adds a small meter. It hides while an app is full screen.
 
 ### If the VPN is lost or stuck
@@ -70,7 +70,7 @@ Window:
 
 ```powershell
 cd window
-go build -tags production -trimpath -ldflags "-w -s -H windowsgui"
+go build -tags production -trimpath -buildvcs=false -ldflags "-w -s -H windowsgui" -o offramp.exe .
 ```
 
 ## How it works
@@ -103,3 +103,17 @@ While the VPN is quiet, the engine checks it by opening a connection to `1.1.1.1
 - With the switch on, a checked app that reaches the VPN's name server on a port other than 53 will fail.
 - Keep the program in a folder that other programs cannot write to without administrator rights. It runs as administrator and loads `wintun.dll` from there.
 - `offramp.log` is written next to `offramp.exe`. The log of the previous run is kept as `offramp.old.log`. They hold app file names, which way each connection went, errors and the VPN adapter's name. They do not hold the addresses visited. Check them before you share them.
+
+## License
+
+Offramp is source available, not open source. It is under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+
+- It is free for the noncommercial purposes that the license names.
+- Any commercial use needs written permission first. Ask by email at mo7ammad.a.hammoud@gmail.com.
+- You may give your own version your own name and logo, but you must credit Offramp by keeping the `Required Notice:` lines in [LICENSE.md](LICENSE.md).
+- Third-party software is listed in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+- `wintun.dll` has its own license.
+
+## Contributing
+
+By sending code, you confirm that you wrote it or have the right to send it. You keep your copyright, and you allow Mohammad Hammoud to use it and to license it to others under any terms, including paid licenses.
