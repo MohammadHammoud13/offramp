@@ -61,7 +61,7 @@ func holdNameServerRoutes(ctx context.Context, c *Control, servers func(uint32) 
 			case <-c.reroute:
 				waiting = false
 			case <-tick.C:
-				waiting = slices.Equal(wanted, current())
+				waiting = !failing && slices.Equal(wanted, current())
 			}
 		}
 	}
