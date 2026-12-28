@@ -26,6 +26,7 @@ type Shell struct {
 	app      *application.App
 	window   *application.WebviewWindow
 	popup    *application.WebviewWindow
+	menu     *application.WebviewWindow
 	notifier *notifications.NotificationService
 	notifyOK error
 	log      *log.Logger
@@ -78,6 +79,52 @@ func (s *Shell) place() {
 	s.popup.SetBounds(b)
 }
 
+func (s *Shell) reveal() {
+	s.above.Store(0)
+	if screen := s.app.Screen.GetPrimary(); screen != nil {
+		s.above.Store(int64(above(screen.WorkArea, screen.PhysicalWorkArea, screen.ScaleFactor, flyout())))
+	}
+	s.place()
+	s.popup.Show().Focus()
+}
+
+func (s *Shell) openMenu() {
+	if s.menu.IsVisible() {
+		s.menu.Focus()
+		return
+	}
+	height := menuHeight(s.service.Menu().SwitchShown)
+	s.popup.Hide()
+	if screen := s.app.Screen.GetPrimary(); screen != nil {
+		s.menu.SetBounds(beside(screen.WorkArea, anchor(screen.WorkArea), menuWidth, height))
+	}
+	s.menu.Show().Focus()
+}
+
+func (s *Shell) flyoutWindow(name, url string, width, height int, lost func()) *application.WebviewWindow {
+	w := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:          name,
+		Title:         "Offramp " + name,
+		Width:         width,
+		Height:        height,
+		URL:           url,
+		Frameless:     true,
+		AlwaysOnTop:   true,
+		Hidden:        true,
+		DisableResize: true,
+		HideOnEscape:  true,
+		Windows:       application.WindowsWindow{HiddenOnTaskbar: true},
+	})
+	s.track(w, name)
+	w.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) {
+		if w.IsVisible() {
+			lost()
+			w.Hide()
+		}
+	})
+	return w
+}
+
 func (s *Shell) toggle() {
 	switch trayClick(s.popup.IsVisible(), time.Since(time.Unix(0, s.lostAt.Load())) < clickToShut, s.window.IsVisible()) {
 	case closePopup:
@@ -85,12 +132,7 @@ func (s *Shell) toggle() {
 	case showWindow:
 		s.show()
 	case openPopup:
-		s.above.Store(0)
-		if screen := s.app.Screen.GetPrimary(); screen != nil {
-			s.above.Store(int64(above(screen.WorkArea, screen.PhysicalWorkArea, screen.ScaleFactor, flyout())))
-		}
-		s.place()
-		s.popup.Show().Focus()
+		s.reveal()
 	}
 }
 
@@ -118,11 +160,18 @@ func (s *Shell) ServiceShutdown() error {
 
 func (s *Shell) Open() {
 	s.popup.Hide()
+	s.menu.Hide()
 	s.show()
+}
+
+func (s *Shell) Apps() {
+	s.menu.Hide()
+	s.reveal()
 }
 
 func (s *Shell) Quit() {
 	s.popup.Hide()
+	s.menu.Hide()
 	s.window.Hide()
 	go func() {
 		s.service.stop()
@@ -224,30 +273,14 @@ func run() error {
 	s.service.meter, s.service.endMeter = meter.Show, meter.Close
 	s.service.start()
 
-	s.popup = s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:         "Offramp pop-up",
-		Width:         popupWidth,
-		Height:        popupHeight,
-		URL:           "/popup.html",
-		Frameless:     true,
-		AlwaysOnTop:   true,
-		Hidden:        true,
-		DisableResize: true,
-		HideOnEscape:  true,
-		Windows:       application.WindowsWindow{HiddenOnTaskbar: true},
-	})
-	s.track(s.popup, "pop-up")
-	s.popup.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) {
-		if s.popup.IsVisible() {
-			s.lostAt.Store(time.Now().UnixNano())
-			s.popup.Hide()
-		}
-	})
+	s.popup = s.flyoutWindow("pop-up", "/popup.html", popupWidth, popupHeight, func() { s.lostAt.Store(time.Now().UnixNano()) })
+	s.menu = s.flyoutWindow("menu", "/menu.html", menuWidth, menuHeight(false), func() {})
 
 	s.tray = s.app.SystemTray.New()
 	s.tray.SetIcon(icon)
 	s.tray.SetTooltip("Offramp")
 	s.tray.OnClick(s.toggle)
+	s.tray.OnRightClick(s.openMenu)
 
 	if err := s.app.Run(); err != nil {
 		s.log.Printf("run: %v", err)

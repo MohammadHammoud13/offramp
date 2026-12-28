@@ -9,6 +9,15 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+const menuWidth = 288
+
+func menuHeight(bypass bool) int {
+	if bypass {
+		return 268
+	}
+	return 232
+}
+
 type trayAction int
 
 const (
@@ -41,6 +50,28 @@ func above(work, physical application.Rect, scale float32, flyout application.Re
 func stacked(work application.Rect, bottom, width, height int) application.Rect {
 	height = min(height, bottom-work.Y-popupGap)
 	return application.Rect{X: work.X + work.Width - width - popupGap, Y: bottom - height, Width: width, Height: height}
+}
+
+func beside(work, anchor application.Rect, width, height int) application.Rect {
+	x := anchor.X - popupGap - width
+	if x < work.X+popupGap {
+		x = anchor.X + anchor.Width + popupGap
+	}
+	x = max(work.X+popupGap, min(x, work.X+work.Width-popupGap-width))
+	y := max(work.Y+popupGap, min(anchor.Y+anchor.Height-height, work.Y+work.Height-popupGap-height))
+	return application.Rect{X: x, Y: y, Width: width, Height: height}
+}
+
+func anchor(work application.Rect) application.Rect {
+	if r := flyout(); r.Width > 0 {
+		return application.PhysicalToDipRect(r)
+	}
+	x, y, ok := w32.GetCursorPos()
+	if !ok {
+		return application.Rect{X: work.X + work.Width, Y: work.Y + work.Height}
+	}
+	p := application.PhysicalToDipRect(application.Rect{X: x, Y: y, Width: 1, Height: 1})
+	return application.Rect{X: p.X - 16, Y: p.Y - 16, Width: 32, Height: 32}
 }
 
 func flyout() application.Rect {

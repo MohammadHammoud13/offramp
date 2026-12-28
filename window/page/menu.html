@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offramp menu</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<header>
+<img src="logo.svg" alt="" width="20" height="20">
+<div><h1>Offramp</h1><small id="state" aria-live="polite"></small></div>
+</header>
+<div id="menu" role="menu" aria-label="Offramp" tabindex="-1">
+<button type="button" role="menuitem" id="open">Open Offramp</button>
+<button type="button" role="menuitem" id="apps">Show direct apps</button>
+<div role="separator"></div>
+<button type="button" role="menuitemcheckbox" aria-checked="false" id="bypass" hidden>Let VPN apps connect directly<span class="knob" aria-hidden="true"></span></button>
+<button type="button" role="menuitemcheckbox" aria-checked="false" id="meter">Show speed on the taskbar<span class="knob" aria-hidden="true"></span></button>
+<div role="separator"></div>
+<button type="button" role="menuitem" id="quit">Quit</button>
+</div>
+<script type="module" src="menu.js"></script>
+</body>
+</html>

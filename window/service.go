@@ -118,10 +118,20 @@ func (s *Service) startReading() {
 	}()
 }
 
+func (s *Service) status(snapshot engine.Snapshot) View {
+	return s.memory.status(Input{Snapshot: snapshot, Config: s.config, ConfigError: s.configError, Active: s.active})
+}
+
 func (s *Service) feed(snapshot engine.Snapshot) {
 	if s.meter != nil {
-		s.meter(s.memory.status(Input{Snapshot: snapshot, Config: s.config, ConfigError: s.configError, Active: s.active}))
+		s.meter(s.status(snapshot))
 	}
+}
+
+func (s *Service) Menu() View {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.status(s.control.Snapshot())
 }
 
 func (s *Service) startLocked() {
