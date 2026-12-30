@@ -1,0 +1,13 @@
+:root { color-scheme: light dark; }
+body { width: 300px; margin: 14px; font: 14px "Segoe UI", sans-serif; }
+h1 { margin: 0 0 6px; font-size: 16px; }
+p { margin: 6px 0; }
+p:empty { display: none; }
+form { display: flex; gap: 6px; }
+input { flex: 1; min-width: 0; }
+input, button { padding: 5px 8px; font: inherit; }
+#current { width: 100%; margin-top: 6px; overflow-wrap: anywhere; }
+.bad, #error { color: light-dark(#b3261e, #ff9b92); }
+ul { max-height: 240px; margin: 10px 0; padding: 0; overflow-y: auto; list-style: none; }
+li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; }
+li span { overflow-wrap: anywhere; }

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Offramp</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<h1>Sites that skip the VPN</h1>
+<p id="state" role="status"></p>
+<form id="add"><input id="site" aria-label="Site" placeholder="example.com" autocomplete="off" spellcheck="false"><button>Add</button></form>
+<button type="button" id="current" hidden></button>
+<p id="error" role="alert"></p>
+<ul id="list"></ul>
+<small>A site includes its subdomains. Reload open tabs after a change.</small>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

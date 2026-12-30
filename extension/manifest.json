@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Offramp",
+  "version": "0.1.0",
+  "description": "Pick the websites that skip the VPN. Needs Offramp running on this PC.",
+  "minimum_chrome_version": "120",
+  "permissions": ["proxy", "storage", "alarms", "activeTab"],
+  "host_permissions": ["http://offramp.invalid/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Offramp", "default_popup": "popup.html" }
+}
