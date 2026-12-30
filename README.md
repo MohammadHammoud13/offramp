@@ -23,6 +23,7 @@ Download the zip from the [Releases page](https://github.com/MohammadHammoud13/o
 - Closing the window keeps Offramp running in the tray. Click the tray icon to open the pop-up, then **Open Offramp** or **Quit**. If the window is already open, the click brings it to the front. **Quit** stops the engine.
 - Right-click the tray icon for a menu: open Offramp, show the direct apps, turn the taskbar speed on or off, or quit. While the VPN is lost or stuck and your normal internet works, it also has the **Let VPN apps connect directly** switch. The menu does not repeat the warning below.
 - **Show speed on the taskbar** adds a small meter. It hides while an app is full screen.
+- **Start with Windows** starts Offramp hidden in the tray when you sign in, without an administrator prompt. It works only when Offramp is in `C:\Program Files\Offramp`. Turning it on also locks that folder, so that normal programs cannot change it. Until the VPN connects, apps that are not checked have no internet. Turn it off before you move or delete Offramp.
 
 ### If the VPN is lost or stuck
 
