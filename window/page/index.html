@@ -27,7 +27,7 @@
 <div class="warn" id="warn" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5L18.5 17H1.5ZM10 8V12M10 14V15"/></svg><span id="warnText" role="status"></span><button type="button" id="retry" hidden>Try again</button></div>
 <div class="help"><span id="help">Checked apps connect directly, outside the VPN. All other apps use the VPN. A change reconnects that app.</span><div class="tools"><label>Sort by <select id="sort"><option value="name">Name</option><option value="used">Data used</option></select></label><button type="button" id="add">Add app</button></div></div>
 <div class="scroll"><fieldset class="list" id="list" aria-label="Apps" aria-describedby="help"></fieldset></div>
-<footer class="foot"><label><input type="checkbox" id="meter">Show speed on the taskbar</label></footer>
+<footer class="foot"><label><input type="checkbox" id="meter">Show speed on the taskbar</label><label><input type="checkbox" id="startup" aria-describedby="startupWhy">Start with Windows</label><small id="startupWhy" hidden></small></footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>

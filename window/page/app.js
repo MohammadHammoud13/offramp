@@ -73,6 +73,11 @@ function draw() {
   set($("meter"), "disabled", view.Locked);
   set($("add"), "disabled", view.Locked || adding);
   set($("meter"), "checked", view.ShowMeter);
+  set($("startup"), "checked", view.StartupOn);
+  set($("startup"), "disabled", !view.StartupAllowed && !view.StartupOn);
+  const why = view.StartupAllowed ? "" : "To use this, move Offramp to " + view.StartupHome;
+  set($("startupWhy"), "hidden", !why);
+  write($("startupWhy"), why);
 
   const wanted = view.Rows || [];
   const keep = new Set(wanted.map(r => r.Path));
@@ -157,6 +162,7 @@ scroll.addEventListener("pointerleave", () => {
 });
 $("bypass").onchange = e => act("SetBypass", e.target.checked);
 $("meter").onchange = e => act("SetMeter", e.target.checked);
+$("startup").onchange = e => act("SetStartup", e.target.checked);
 $("retry").onclick = () => act("Retry");
 $("add").onclick = async () => {
   adding = true;

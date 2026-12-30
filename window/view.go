@@ -49,6 +49,9 @@ type View struct {
 	Retry, Locked          bool
 	SwitchShown, SwitchOn  bool
 	ShowMeter              bool
+	StartupOn              bool
+	StartupAllowed         bool
+	StartupHome            string
 	VPN, Direct            Total
 	Rows                   []Row
 	Focus                  string

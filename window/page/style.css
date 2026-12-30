@@ -62,8 +62,10 @@ b,strong{font-weight:600}
 .app:not(.direct) .ribbon{display:none}
 .list:disabled{opacity:.75}
 .list:disabled .app{cursor:default}
-.foot{display:flex;padding:12px 20px;border-top:1px solid var(--ln)}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;padding:12px 20px;border-top:1px solid var(--ln)}
 .foot label{display:flex;align-items:center;gap:10px;cursor:pointer}
+.foot label:has(:disabled){cursor:default}
+.foot small{font-size:12px;overflow-wrap:anywhere}
 @media (max-height:560px){.head{padding:12px 20px;row-gap:8px}.warn,.help,.foot{padding-block:8px}}
 body.popup{display:flex;flex-direction:column;height:100vh;overflow:hidden;border:1px solid var(--ln)}
 .popup header{display:flex;flex:none;align-items:center;gap:12px;height:84px;padding:0 16px;border-bottom:1px solid var(--ln)}

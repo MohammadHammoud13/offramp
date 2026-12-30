@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
+	"github.com/wailsapp/wails/v3/pkg/w32"
 	"golang.org/x/sys/windows"
 
 	"splittunnel/engine"
@@ -252,8 +254,13 @@ func run() error {
 	}
 	s.log.Printf("started, elevated: %t", windows.GetCurrentProcessToken().IsElevated())
 
+	tray := slices.Contains(os.Args[1:], "--tray")
+	if tray {
+		s.log.Print("started in the tray")
+	}
 	s.window = s.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "Offramp",
+		Hidden:    tray,
 		Width:     760,
 		Height:    640,
 		MinWidth:  520,
@@ -272,6 +279,8 @@ func run() error {
 	meter := startMeter(s.log)
 	s.service.meter, s.service.endMeter = meter.Show, meter.Close
 	s.service.start()
+	s.service.setupStartup(exe)
+	go s.service.readStartup()
 
 	s.popup = s.flyoutWindow("pop-up", "/popup.html", popupWidth, popupHeight, func() { s.lostAt.Store(time.Now().UnixNano()) })
 	s.menu = s.flyoutWindow("menu", "/menu.html", menuWidth, menuHeight(false), func() {})
@@ -281,6 +290,10 @@ func run() error {
 	s.tray.SetTooltip("Offramp")
 	s.tray.OnClick(s.toggle)
 	s.tray.OnRightClick(s.openMenu)
+
+	if ok, _, err := allowMessage.Call(uintptr(w32.RegisterWindowMessage(windows.StringToUTF16Ptr("TaskbarCreated"))), 1); ok == 0 {
+		s.log.Printf("taskbar message not allowed: %v", err)
+	}
 
 	if err := s.app.Run(); err != nil {
 		s.log.Printf("run: %v", err)

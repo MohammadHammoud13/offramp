@@ -36,6 +36,10 @@ type Service struct {
 	wait, retryFor time.Duration
 	every          time.Duration
 	log            *log.Logger
+	command        func(string, ...string) ([]byte, error)
+	exe, sid, home string
+	allowed        bool
+	startupMu      sync.Mutex
 
 	mu          sync.Mutex
 	config      engine.Config
@@ -53,6 +57,7 @@ type Service struct {
 	appsFailed  bool
 	stopReading context.CancelFunc
 	readingDone chan struct{}
+	startupOn   bool
 }
 
 var errHeld = errors.New("engine lock is held")
@@ -64,6 +69,7 @@ func (s *Service) init(path, self string, c control, run func(context.Context) e
 	s.popupVisible, s.now = s.visible, time.Now
 	s.wait, s.retryFor = 500*time.Millisecond, 10*time.Second
 	s.every = time.Second
+	s.command = runHidden
 	s.load()
 }
 
@@ -216,7 +222,9 @@ func (s *Service) reopen() {
 }
 
 func (s *Service) build() View {
-	return s.memory.Build(s.input())
+	v := s.memory.Build(s.input())
+	v.StartupOn, v.StartupAllowed, v.StartupHome = s.startupOn, s.allowed, s.home
+	return v
 }
 
 func (s *Service) input() Input {

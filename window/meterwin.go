@@ -29,6 +29,7 @@ const (
 var (
 	user32                   = windows.NewLazySystemDLL("user32.dll")
 	drawText                 = user32.NewProc("DrawTextW")
+	allowMessage             = user32.NewProc("ChangeWindowMessageFilter")
 	setTimer                 = user32.NewProc("SetTimer")
 	killTimer                = user32.NewProc("KillTimer")
 	findWindowEx             = user32.NewProc("FindWindowExW")
