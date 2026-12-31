@@ -273,11 +273,8 @@ func run() error {
 	s.service.visible = s.window.IsVisible
 	s.service.popupVisible = func() bool { return s.popup != nil && s.popup.IsVisible() }
 	s.service.send = s.notify
-	s.service.pick = func() (string, error) {
-		return s.app.Dialog.OpenFile().SetTitle("Add app").AddFilter("Programs (*.exe)", "*.exe").AttachToWindow(s.window).PromptForSingleSelection()
-	}
-	s.service.pickFolder = func() (string, error) {
-		return s.app.Dialog.OpenFile().SetTitle("Add VPN folder").CanChooseDirectories(true).CanChooseFiles(false).AttachToWindow(s.window).PromptForSingleSelection()
+	s.service.pick = func(title string) (string, error) {
+		return s.app.Dialog.OpenFile().SetTitle(title).AddFilter("Programs (*.exe)", "*.exe").AttachToWindow(s.window).PromptForSingleSelection()
 	}
 	meter := startMeter(s.log)
 	s.service.meter, s.service.endMeter = meter.Show, meter.Close

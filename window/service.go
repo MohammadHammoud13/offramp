@@ -27,8 +27,7 @@ type Service struct {
 	run            func(context.Context) error
 	lock           func() (func() error, error)
 	apps           func([]string, []string) ([]engine.App, error)
-	pick           func() (string, error)
-	pickFolder     func() (string, error)
+	pick           func(string) (string, error)
 	visible        func() bool
 	popupVisible   func() bool
 	send           func(string)
@@ -61,6 +60,11 @@ type Service struct {
 	readingDone chan struct{}
 	startupOn   bool
 }
+
+const (
+	notExe  = "Only an .exe file can be added."
+	notSelf = "Offramp itself cannot be added."
+)
 
 var errHeld = errors.New("engine lock is held")
 
@@ -345,14 +349,14 @@ func (s *Service) Retry() View {
 	return s.build()
 }
 
-func (s *Service) choose(pick func() (string, error)) (string, error) {
+func (s *Service) choose(title string) (string, error) {
 	s.mu.Lock()
 	locked := s.configError != ""
 	s.mu.Unlock()
 	if locked {
 		return "", nil
 	}
-	path, err := pick()
+	path, err := s.pick(title)
 	if err != nil && err.Error() == "cancelled by user" {
 		return "", nil
 	}
@@ -360,7 +364,7 @@ func (s *Service) choose(pick func() (string, error)) (string, error) {
 }
 
 func (s *Service) Add() (View, error) {
-	path, err := s.choose(s.pick)
+	path, err := s.choose("Add app")
 	if err != nil {
 		return View{}, err
 	}
@@ -371,11 +375,11 @@ func (s *Service) Add() (View, error) {
 		s.notice = ""
 		switch {
 		case !strings.EqualFold(filepath.Ext(path), ".exe"):
-			s.notice = "Only an .exe file can be added."
+			s.notice = notExe
 		case engine.InVPNFolder(path, s.config.VPNFolders):
 			s.notice = "That program is in a VPN folder, so it already connects directly."
 		case key(path) == key(s.self):
-			s.notice = "Offramp itself cannot be added."
+			s.notice = notSelf
 		default:
 			focus = filepath.Clean(path)
 			if !s.has(path) {
@@ -401,7 +405,7 @@ func (s *Service) setFolders(folders []string) {
 }
 
 func (s *Service) AddVPN() (View, error) {
-	path, err := s.choose(s.pickFolder)
+	path, err := s.choose("Add VPN")
 	if err != nil {
 		return View{}, err
 	}
@@ -409,8 +413,15 @@ func (s *Service) AddVPN() (View, error) {
 	defer s.mu.Unlock()
 	if path != "" && s.configError == "" {
 		s.notice = ""
-		if path = filepath.Clean(path); !slices.ContainsFunc(s.config.VPNFolders, samely(path)) {
-			s.setFolders(append(slices.Clone(s.config.VPNFolders), path))
+		switch {
+		case !strings.EqualFold(filepath.Ext(path), ".exe"):
+			s.notice = notExe
+		case key(path) == key(s.self):
+			s.notice = notSelf
+		case engine.InVPNFolder(path, s.config.VPNFolders):
+			s.notice = "That program is already covered by a VPN folder in the list."
+		default:
+			s.setFolders(append(slices.Clone(s.config.VPNFolders), filepath.Dir(filepath.Clean(path))))
 		}
 	}
 	return s.build(), nil

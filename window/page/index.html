@@ -37,11 +37,11 @@
 <section><label class="option"><input type="checkbox" id="meter">Show speed on the taskbar</label></section>
 <section><label class="option"><input type="checkbox" id="startup" aria-describedby="startupWhy">Start with Windows</label><small id="startupWhy" hidden></small></section>
 <section>
-<h2 id="vpnTitle">VPN folders</h2>
-<p id="vpnHelp">Programs in these folders connect directly, so your VPN can connect and reconnect. Add the folder where your VPN is installed. Add only VPN folders: everything in them skips the VPN. If you remove a folder, that VPN may lose its connection.</p>
+<h2 id="vpnTitle">VPN apps</h2>
+<p id="vpnHelp">Your VPN's own programs must connect directly, so that it can connect and reconnect. Choose your VPN's program (.exe). Everything in its folder then skips the VPN. If you remove a folder, that VPN may lose its connection.</p>
 <fieldset class="list" id="folderBox" aria-labelledby="vpnTitle"><ul id="folders"></ul></fieldset>
-<p id="noFolders" hidden>No VPN folders.</p>
-<button type="button" id="addVpn" aria-describedby="vpnHelp">Add VPN folder</button>
+<p id="noFolders" hidden>No VPN added.</p>
+<button type="button" id="addVpn" aria-describedby="vpnHelp">Add VPN</button>
 </section>
 </div>
 <script type="module" src="app.js"></script>
