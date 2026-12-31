@@ -26,9 +26,9 @@ Download the zip from the [Releases page](https://github.com/MohammadHammoud13/o
 - In **Settings**, **Show speed on the taskbar** adds a small meter. It hides while an app is full screen.
 - In **Settings**, **Start with Windows** starts Offramp hidden in the tray when you sign in, without an administrator prompt. It works only when Offramp is in `C:\Program Files\Offramp`. Turning it on also locks that folder, so that normal programs cannot change it. Until the VPN connects, apps that are not checked have no internet. Turn it off before you move or delete Offramp.
 
-### VPN folders
+### VPN apps
 
-Programs in a VPN folder connect to internet addresses directly, so that the VPN can connect and reconnect. They are not in the app list. Proton VPN's folder is there at first. In **Settings**, **Add VPN folder** adds the folder where a VPN is installed, and **Remove** takes it off.
+Programs in a VPN folder connect to internet addresses directly, so that the VPN can connect and reconnect. They are not in the app list. Proton VPN's folder is there at first. In **Settings**, under **VPN apps**, you choose your VPN's program (`.exe`) with **Add VPN**, and **Remove** takes it off. Offramp then uses the folder of that program, because most VPNs have more than one program. If the program is in a subfolder, such as one named after a version, choose the one in the VPN's main folder if there is one, or the entry can stop working after an update.
 
 You can add several, if you have more than one VPN. The engine still uses one connected VPN at a time. Add only VPN folders: everything in them skips the VPN. If you remove a folder, that VPN may lose its connection.
 
