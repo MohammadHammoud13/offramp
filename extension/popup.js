@@ -39,9 +39,9 @@ const add = site => save(list => [...new Set([...list, site])].sort());
 
 $("add").onsubmit = async e => {
   e.preventDefault();
-  const site = parseSite($("site").value);
+  const { site, error } = parseSite($("site").value);
   if (!site) {
-    $("error").textContent = "Enter a site such as example.com.";
+    $("error").textContent = error;
     return;
   }
   $("site").value = "";
@@ -50,5 +50,5 @@ $("add").onsubmit = async e => {
 $("current").onclick = () => add(here);
 
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-here = parseSite(tab?.url || "");
+here = parseSite(tab?.url || "").site;
 await draw();

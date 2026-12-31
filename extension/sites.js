@@ -1,17 +1,29 @@
 export const statusHost = "offramp.invalid";
 const proxy = "SOCKS5 127.0.0.1:18793";
 
+const badSite = { site: "", error: "Enter a site such as example.com." };
+const localSite = { site: "", error: "Local and private addresses cannot be picked. The proxy refuses them, so the page would stop loading." };
+
+function isLocal(host) {
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    const [a, b] = host.split(".").map(Number);
+    return a === 0 || a === 10 || a === 127 || a >= 224 || a === 100 && b >= 64 && b < 128 || a === 169 && b === 254 || a === 172 && b >= 16 && b < 32 || a === 192 && b === 168;
+  }
+  return /(^|\.)(localhost|local|lan|internal|home\.arpa)$/.test(host);
+}
+
 export function parseSite(text) {
   text = text.trim();
   let url;
   try {
     url = new URL(text.includes("://") ? text : "http://" + text);
   } catch {
-    return "";
+    return badSite;
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+  if (url.protocol !== "http:" && url.protocol !== "https:") return badSite;
   const host = url.hostname.replace(/\.$/, "");
-  return /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/.test(host) ? host : "";
+  if (isLocal(host)) return localSite;
+  return /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/.test(host) ? { site: host, error: "" } : badSite;
 }
 
 export function pacScript(sites) {
