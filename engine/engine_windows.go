@@ -179,7 +179,7 @@ type App struct {
 	Route       string
 }
 
-func Apps(direct []string) ([]App, error) {
+func Apps(direct, vpnFolders []string) ([]App, error) {
 	self, err := SelfPath()
 	if err != nil {
 		return nil, err
@@ -199,7 +199,7 @@ func Apps(direct []string) ([]App, error) {
 			path, _ = imagePath(r.pid)
 			paths[r.pid] = path
 		}
-		route := Decide(path, self, direct, r.remote.Addr()).String()
+		route := Decide(path, self, direct, vpnFolders, r.remote.Addr()).String()
 		if path == "" {
 			path, route = fmt.Sprintf("unknown (pid %d)", r.pid), "unknown"
 		}

@@ -224,7 +224,7 @@ func run() error {
 
 	s := &Shell{notifier: notifications.New(), log: log.New(os.Stderr, "", log.LstdFlags|log.Lmicroseconds)}
 	s.push = s.notifier.SendNotification
-	control := engine.NewControl(nil)
+	control := engine.NewControl(nil, nil)
 	var file *os.File
 	run := func(ctx context.Context) error { return engine.Run(ctx, control, file, false) }
 	s.service = &Service{}
@@ -275,6 +275,9 @@ func run() error {
 	s.service.send = s.notify
 	s.service.pick = func() (string, error) {
 		return s.app.Dialog.OpenFile().SetTitle("Add app").AddFilter("Programs (*.exe)", "*.exe").AttachToWindow(s.window).PromptForSingleSelection()
+	}
+	s.service.pickFolder = func() (string, error) {
+		return s.app.Dialog.OpenFile().SetTitle("Add VPN folder").CanChooseDirectories(true).CanChooseFiles(false).AttachToWindow(s.window).PromptForSingleSelection()
 	}
 	meter := startMeter(s.log)
 	s.service.meter, s.service.endMeter = meter.Show, meter.Close

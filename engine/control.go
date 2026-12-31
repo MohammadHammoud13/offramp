@@ -52,30 +52,38 @@ type record struct {
 }
 
 type Control struct {
-	mu      sync.Mutex
-	self    string
-	direct  []string
-	bypass  bool
-	running bool
-	pair    Pair
-	changed chan struct{}
-	reroute chan struct{}
-	health  Health
-	offline bool
-	records map[*record]struct{}
-	apps    map[string]*counters
+	mu         sync.Mutex
+	self       string
+	direct     []string
+	vpnFolders []string
+	bypass     bool
+	running    bool
+	pair       Pair
+	changed    chan struct{}
+	reroute    chan struct{}
+	health     Health
+	offline    bool
+	records    map[*record]struct{}
+	apps       map[string]*counters
 }
 
 var errNoNameServer = errors.New("no name server on the normal adapter")
 
-func NewControl(direct []string) *Control {
-	return &Control{direct: slices.Clone(direct), changed: make(chan struct{}, 1), reroute: make(chan struct{}, 1), records: map[*record]struct{}{}, apps: map[string]*counters{}}
+func NewControl(direct, vpnFolders []string) *Control {
+	return &Control{direct: slices.Clone(direct), vpnFolders: slices.Clone(vpnFolders), changed: make(chan struct{}, 1), reroute: make(chan struct{}, 1), records: map[*record]struct{}{}, apps: map[string]*counters{}}
 }
 
 func (c *Control) SetDirect(direct []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.direct = slices.Clone(direct)
+	c.cancelChanged()
+}
+
+func (c *Control) SetVPNFolders(folders []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.vpnFolders = slices.Clone(folders)
 	c.cancelChanged()
 }
 
@@ -157,10 +165,10 @@ func (c *Control) Snapshot() Snapshot {
 
 func (c *Control) plan(app string, dst netip.AddrPort) (Route, netip.AddrPort, error) {
 	addr := dst.Addr().Unmap()
-	route := Decide(app, c.self, c.direct, addr)
+	route := Decide(app, c.self, c.direct, c.vpnFolders, addr)
 	lookup := addr.IsPrivate() && dst.Port() == 53
 	switch {
-	case !c.bypass || IsVPNProgram(app) || route == Drop || route == Direct && !lookup:
+	case !c.bypass || InVPNFolder(app, c.vpnFolders) || route == Drop || route == Direct && !lookup:
 		return route, dst, nil
 	case !addr.IsPrivate():
 		return Direct, dst, nil

@@ -52,6 +52,7 @@ type View struct {
 	StartupOn              bool
 	StartupAllowed         bool
 	StartupHome            string
+	VPNFolders             []string
 	VPN, Direct            Total
 	Rows                   []Row
 	Focus                  string
@@ -83,8 +84,8 @@ type Memory struct {
 
 func key(path string) string { return strings.ToLower(filepath.Clean(path)) }
 
-func listed(path, self string) bool {
-	return filepath.IsAbs(path) && !engine.IsVPNProgram(path) && key(path) != key(self)
+func listed(path, self string, vpnFolders []string) bool {
+	return filepath.IsAbs(path) && !engine.InVPNFolder(path, vpnFolders) && key(path) != key(self)
 }
 
 func perSecond(bytes float64) string {
@@ -169,7 +170,7 @@ func since(now, then uint64) uint64 {
 
 func (m *Memory) status(in Input) View {
 	s := in.Snapshot
-	v := View{State: "Off", Detail: "Checkboxes have no effect while Offramp is off", VPNName: cmp.Or(s.VPNName, m.vpnName), ShowMeter: !in.Config.HideMeter, VPN: Total{Text: "Off"}, Direct: Total{Text: "Off"}}
+	v := View{State: "Off", Detail: "Checkboxes have no effect while Offramp is off", VPNName: cmp.Or(s.VPNName, m.vpnName), ShowMeter: !in.Config.HideMeter, VPNFolders: in.Config.VPNFolders, VPN: Total{Text: "Off"}, Direct: Total{Text: "Off"}}
 	if in.Notice != "" {
 		v.Warnings = append(v.Warnings, in.Notice)
 	}
@@ -205,7 +206,7 @@ func (m *Memory) Build(in Input) View {
 	checked, online := map[string]bool{}, map[string]bool{}
 	found := map[string]string{}
 	see := func(path string, set map[string]bool) {
-		if !listed(path, in.Self) {
+		if !listed(path, in.Self, in.Config.VPNFolders) {
 			return
 		}
 		k := key(path)
@@ -248,7 +249,7 @@ func (m *Memory) Build(in Input) View {
 	v := m.status(in)
 
 	for k, a := range m.seen {
-		if !checked[k] && !online[k] && m.at.Sub(a.at) >= lingers {
+		if !listed(a.path, in.Self, in.Config.VPNFolders) || !checked[k] && !online[k] && m.at.Sub(a.at) >= lingers {
 			delete(m.seen, k)
 			continue
 		}

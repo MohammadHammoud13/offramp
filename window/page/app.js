@@ -55,6 +55,24 @@ function makeRow(path) {
   return { root, check, name, note, down, status, used, route };
 }
 
+function drawFolders(folders) {
+  set($("noFolders"), "hidden", !!folders.length);
+  const shown = JSON.stringify(folders);
+  if ($("folders").dataset.shown === shown) return;
+  $("folders").dataset.shown = shown;
+  $("folders").replaceChildren(...folders.map(path => {
+    const item = element("li"), remove = element("button", "", "Remove");
+    remove.type = "button";
+    remove.setAttribute("aria-label", "Remove " + path);
+    remove.onclick = async () => {
+      await act("RemoveVPN", path);
+      $("addVpn").focus();
+    };
+    item.append(element("span", "", path), remove);
+    return item;
+  }));
+}
+
 function draw() {
   if (pressed) return;
   const warnings = [...(view?.Warnings || []), actionFailure, pollFailure].filter(Boolean);
@@ -73,6 +91,9 @@ function draw() {
   set($("meter"), "disabled", view.Locked);
   set($("add"), "disabled", view.Locked || adding);
   set($("meter"), "checked", view.ShowMeter);
+  set($("folderBox"), "disabled", view.Locked);
+  set($("addVpn"), "disabled", view.Locked || adding);
+  drawFolders(view.VPNFolders || []);
   set($("startup"), "checked", view.StartupOn);
   set($("startup"), "disabled", !view.StartupAllowed && !view.StartupOn);
   const why = view.StartupAllowed ? "" : "To use this, move Offramp to " + view.StartupHome;
@@ -113,7 +134,7 @@ async function call(method, ...args) {
 }
 
 async function act(method, ...args) {
-  const mine = ++generation, holds = method !== "Add";
+  const mine = ++generation, holds = !method.startsWith("Add");
   if (holds) pending++;
   actionFailure = "";
   const answer = queue.then(() => call(method, ...args));
@@ -164,18 +185,42 @@ $("bypass").onchange = e => act("SetBypass", e.target.checked);
 $("meter").onchange = e => act("SetMeter", e.target.checked);
 $("startup").onchange = e => act("SetStartup", e.target.checked);
 $("retry").onclick = () => act("Retry");
-$("add").onclick = async () => {
+async function choose(method) {
   adding = true;
-  $("add").disabled = true;
-  const next = await act("Add");
+  $("add").disabled = $("addVpn").disabled = true;
+  const next = await act(method);
   adding = false;
   draw();
+  return next;
+}
+$("addVpn").onclick = async () => {
+  await choose("AddVPN");
+  $("addVpn").focus();
+};
+$("add").onclick = async () => {
+  const next = await choose("Add");
   const row = next && rows.get(next.Focus);
   if (row) {
     row.root.scrollIntoView({ block: "nearest" });
     row.check.focus();
   }
 };
+
+function showSettings(on) {
+  $("head").hidden = $("panelApps").hidden = on;
+  $("subhead").hidden = $("panelSettings").hidden = !on;
+}
+$("gear").onclick = () => {
+  showSettings(true);
+  $("back").focus();
+};
+$("back").onclick = () => {
+  showSettings(false);
+  $("gear").focus();
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) showSettings(false);
+});
 
 const release = () => setTimeout(() => {
   pressed = false;

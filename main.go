@@ -33,9 +33,9 @@ func run(args []string) error {
 	if command == "run" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		return engine.Run(ctx, engine.NewControl(config.Direct), os.Stdout, verbose)
+		return engine.Run(ctx, engine.NewControl(config.Direct, config.VPNFolders), os.Stdout, verbose)
 	}
-	apps, err := engine.Apps(config.Direct)
+	apps, err := engine.Apps(config.Direct, config.VPNFolders)
 	if err != nil {
 		return err
 	}

@@ -16,6 +16,7 @@ import (
 
 type control interface {
 	SetDirect([]string)
+	SetVPNFolders([]string)
 	SetBypass(bool)
 	Snapshot() engine.Snapshot
 }
@@ -25,8 +26,9 @@ type Service struct {
 	control        control
 	run            func(context.Context) error
 	lock           func() (func() error, error)
-	apps           func([]string) ([]engine.App, error)
+	apps           func([]string, []string) ([]engine.App, error)
 	pick           func() (string, error)
+	pickFolder     func() (string, error)
 	visible        func() bool
 	popupVisible   func() bool
 	send           func(string)
@@ -82,6 +84,7 @@ func (s *Service) load() {
 	}
 	s.config, s.configError = config, ""
 	s.control.SetDirect(config.Direct)
+	s.control.SetVPNFolders(config.VPNFolders)
 }
 
 func (s *Service) start() {
@@ -228,7 +231,7 @@ func (s *Service) build() View {
 }
 
 func (s *Service) input() Input {
-	apps, err := s.apps(s.config.Direct)
+	apps, err := s.apps(s.config.Direct, s.config.VPNFolders)
 	switch {
 	case err == nil:
 		s.online = make([]string, len(apps))
@@ -273,7 +276,7 @@ func (s *Service) save(next engine.Config, undone string) bool {
 		s.config, s.notice = next, ""
 		return true
 	}
-	reason := err.Error()
+	reason := strings.TrimPrefix(err.Error(), s.path+": ")
 	if errors.Is(err, fs.ErrPermission) {
 		reason = "Windows would not let Offramp write config.json"
 	}
@@ -282,13 +285,17 @@ func (s *Service) save(next engine.Config, undone string) bool {
 	return false
 }
 
+func samely(path string) func(string) bool {
+	return func(p string) bool { return key(p) == key(path) }
+}
+
 func (s *Service) has(path string) bool {
-	return slices.ContainsFunc(s.config.Direct, func(p string) bool { return key(p) == key(path) })
+	return slices.ContainsFunc(s.config.Direct, samely(path))
 }
 
 func (s *Service) set(path string, direct bool, undone string) {
 	next := s.config
-	next.Direct = slices.DeleteFunc(slices.Clone(next.Direct), func(p string) bool { return key(p) == key(path) })
+	next.Direct = slices.DeleteFunc(slices.Clone(next.Direct), samely(path))
 	if direct {
 		next.Direct = append(next.Direct, path)
 	}
@@ -338,20 +345,24 @@ func (s *Service) Retry() View {
 	return s.build()
 }
 
-func (s *Service) Add() (View, error) {
+func (s *Service) choose(pick func() (string, error)) (string, error) {
 	s.mu.Lock()
 	locked := s.configError != ""
 	s.mu.Unlock()
-	var path string
-	if !locked {
-		var err error
-		path, err = s.pick()
-		if err != nil && err.Error() != "cancelled by user" {
-			return View{}, err
-		}
-		if err != nil {
-			path = ""
-		}
+	if locked {
+		return "", nil
+	}
+	path, err := pick()
+	if err != nil && err.Error() == "cancelled by user" {
+		return "", nil
+	}
+	return path, err
+}
+
+func (s *Service) Add() (View, error) {
+	path, err := s.choose(s.pick)
+	if err != nil {
+		return View{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -361,8 +372,8 @@ func (s *Service) Add() (View, error) {
 		switch {
 		case !strings.EqualFold(filepath.Ext(path), ".exe"):
 			s.notice = "Only an .exe file can be added."
-		case engine.IsVPNProgram(path):
-			s.notice = "Proton VPN's own programs cannot be added."
+		case engine.InVPNFolder(path, s.config.VPNFolders):
+			s.notice = "That program is in a VPN folder, so it already connects directly."
 		case key(path) == key(s.self):
 			s.notice = "Offramp itself cannot be added."
 		default:
@@ -379,4 +390,37 @@ func (s *Service) Add() (View, error) {
 		}
 	}
 	return v, nil
+}
+
+func (s *Service) setFolders(folders []string) {
+	next := s.config
+	next.VPNFolders = folders
+	if s.save(next, "") {
+		s.control.SetVPNFolders(folders)
+	}
+}
+
+func (s *Service) AddVPN() (View, error) {
+	path, err := s.choose(s.pickFolder)
+	if err != nil {
+		return View{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if path != "" && s.configError == "" {
+		s.notice = ""
+		if path = filepath.Clean(path); !slices.ContainsFunc(s.config.VPNFolders, samely(path)) {
+			s.setFolders(append(slices.Clone(s.config.VPNFolders), path))
+		}
+	}
+	return s.build(), nil
+}
+
+func (s *Service) RemoveVPN(path string) View {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.configError == "" {
+		s.setFolders(slices.DeleteFunc(slices.Clone(s.config.VPNFolders), samely(path)))
+	}
+	return s.build()
 }
