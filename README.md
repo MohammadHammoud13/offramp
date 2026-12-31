@@ -16,14 +16,23 @@ Offramp is a window with a checklist. The same engine also runs as a command lin
 
 Download the zip from the [Releases page](https://github.com/MohammadHammoud13/offramp/releases) and unpack it. Keep `wintun.dll` in the same folder as `offramp.exe`. Connect the VPN, start `offramp.exe` and accept the administrator prompt.
 
+- The gear button at the top right opens **Settings**, and the back arrow returns to the apps. Warnings show on both.
 - Check an app to connect it directly. Its open connections are closed, so it reconnects the new way.
 - The list shows online apps and checked apps. **Add app** picks an `.exe` that is not listed.
 - **Sort by** orders the list by **Name** or **Data used**.
 - The window shows speed and data used for **VPN** and **Direct**. Data used starts at zero with each start.
 - Closing the window keeps Offramp running in the tray. Click the tray icon to open the pop-up, then **Open Offramp** or **Quit**. If the window is already open, the click brings it to the front. **Quit** stops the engine.
 - Right-click the tray icon for a menu: open Offramp, show the direct apps, turn the taskbar speed on or off, or quit. While the VPN is lost or stuck and your normal internet works, it also has the **Let VPN apps connect directly** switch. The menu does not repeat the warning below.
-- **Show speed on the taskbar** adds a small meter. It hides while an app is full screen.
-- **Start with Windows** starts Offramp hidden in the tray when you sign in, without an administrator prompt. It works only when Offramp is in `C:\Program Files\Offramp`. Turning it on also locks that folder, so that normal programs cannot change it. Until the VPN connects, apps that are not checked have no internet. Turn it off before you move or delete Offramp.
+- In **Settings**, **Show speed on the taskbar** adds a small meter. It hides while an app is full screen.
+- In **Settings**, **Start with Windows** starts Offramp hidden in the tray when you sign in, without an administrator prompt. It works only when Offramp is in `C:\Program Files\Offramp`. Turning it on also locks that folder, so that normal programs cannot change it. Until the VPN connects, apps that are not checked have no internet. Turn it off before you move or delete Offramp.
+
+### VPN folders
+
+Programs in a VPN folder connect to internet addresses directly, so that the VPN can connect and reconnect. They are not in the app list. Proton VPN's folder is there at first. In **Settings**, **Add VPN folder** adds the folder where a VPN is installed, and **Remove** takes it off.
+
+You can add several, if you have more than one VPN. The engine still uses one connected VPN at a time. Add only VPN folders: everything in them skips the VPN. If you remove a folder, that VPN may lose its connection.
+
+A drive or share root is refused. So are the Windows folder and anything in it, and `Program Files`, `Program Files (x86)`, `ProgramData`, `Program Files\WindowsApps`, `Users`, your user folder, `AppData\Local`, `AppData\Roaming` and every folder that holds one of these. Folders inside them are fine, except inside Windows.
 
 ### If the VPN is lost or stuck
 
@@ -52,11 +61,12 @@ It sits next to the program. The window writes it for you. To edit it by hand, q
 ```json
 {
   "direct": ["C:\\Program Files\\Mozilla Firefox\\firefox.exe"],
+  "vpnFolders": ["C:\\Program Files\\Proton\\VPN"],
   "hideMeter": false
 }
 ```
 
-`direct` holds full paths of the apps that skip the VPN. `hideMeter` turns the taskbar meter off. Other keys are rejected. The command line reads the file only when it starts.
+`direct` holds full paths of the apps that skip the VPN. `vpnFolders` holds full paths of the VPN folders. Without the key, it is Proton VPN's folder; `[]` means none. `hideMeter` turns the taskbar meter off. Other keys are rejected. The command line reads the file only when it starts.
 
 ## Build from source
 
@@ -99,7 +109,7 @@ While the VPN is quiet, the engine checks it by opening a connection to `1.1.1.1
 ## Limits
 
 - IPv6 internet traffic is blocked while the engine runs.
-- Proton VPN's own programs connect to internet addresses directly, so that it can reconnect.
+- Programs in a VPN folder connect to internet addresses directly, even with the switch off.
 - Changing a checkbox breaks that app's running downloads and calls.
 - If an update moves an app to a new path, the app goes back to the VPN.
 - With the switch on, a checked app that reaches the VPN's name server on a port other than 53 will fail.
