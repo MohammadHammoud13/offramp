@@ -5,7 +5,7 @@ const states = {
   empty: "No site is picked. Every site uses the VPN.",
   on: "Offramp is running.",
   off: "Offramp is not running. Picked sites will not load until you start it.",
-  noproxy: "The Offramp proxy is not answering. Picked sites will not load until you start it.",
+  noproxy: "The Offramp proxy is not answering. Start offramp-proxy.exe. If it is already running, it refused this browser: it accepts only Chrome installed in Program Files. Picked sites will not load until this is fixed.",
   blocked: "Another extension or a policy controls the proxy settings, so picks have no effect."
 };
 let here = "";
