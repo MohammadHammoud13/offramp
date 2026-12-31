@@ -10,7 +10,7 @@ export function parseSite(text) {
     return "";
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return "";
-  const host = url.hostname.replace(/\.$/, "").replace(/^www\.(?=.+\.)/, "");
+  const host = url.hostname.replace(/\.$/, "");
   return /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/.test(host) ? host : "";
 }
 
@@ -18,7 +18,7 @@ export function pacScript(sites) {
   return `const sites = ${JSON.stringify([statusHost, ...sites])};
 function FindProxyForURL(url, host) {
   host = host.toLowerCase();
-  return sites.some(s => host === s || host.endsWith("." + s)) ? "${proxy}" : "DIRECT";
+  return sites.some(s => host === s || host.endsWith("." + s) || s === "www." + host) ? "${proxy}" : "DIRECT";
 }`;
 }
 

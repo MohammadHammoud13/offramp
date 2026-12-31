@@ -28,6 +28,7 @@ If step 2 shows the VPN address, `offramp-proxy.exe` is not checked in Offramp. 
 ## Limits
 
 - Only Chrome installed in Program Files may use the proxy. This stops other programs from using it directly, but not a program that controls Chrome itself.
+- Picking `example.com` includes all its subdomains. Picking `www.example.com` also includes `example.com` itself, but not its other subdomains.
 - A page also loads from other domains. They stay on the VPN unless you pick them too.
 - Picked sites work over IPv4 and TCP only. Local and private addresses are refused.
 - WebRTC does not use the proxy, so calls on a picked site use the VPN.
